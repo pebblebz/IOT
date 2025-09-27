@@ -37,19 +37,19 @@ void loop() {
 
   switch (led_setting % 4){
       case 3:
-      // off
+      // bright
       light_intensity = 255;
       break;
       case 2:
-      // dim
+      // medium
       light_intensity = 50;
       break;
       case 1:
-      // medium
+      // dim
       light_intensity = 5;
       break;
       case 0:
-      // bright
+      // off
       light_intensity = 0;
       break;
     }
