@@ -1,0 +1,26 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    row-gap: 0pt;
+    column-gap: 0pt;
+}
+
+.title {
+ font-size: 75pt;
+}
+
+.readingTitle {
+    font-size: 100pt;
+}
+
+.smallText {
+    font-size: 25pt;
+}
+
+.infoContainer {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
