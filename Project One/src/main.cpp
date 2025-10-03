@@ -1,22 +1,29 @@
-// ***************************************************************************
-// COMP-10184 - IoT Programming
-// Mohawk College
+// COMP-10184 - Mohawk College
+// Project Knock Control
 //
-// Sample code for all devices/sensors in the 2025 Lab Kit
+// This program displays the temperature or humidty of the room on a digital display.
+// 1 knock - temperature
+// 2 knocks - humidity
 //
+// @author Fiona Wilson
+// @id 000877910
+//
+// Statement of Authorship:
+// I, Fiona Wilson 000877910 certify this material is my original work. 
+// I have not shared this file. No other person's work has been used without due acknowledgement
+
+
 #include <Arduino.h>
 #include <Wire.h>
-#include <ctime>
 #include <Adafruit_AHTX0.h>
 #include <Adafruit_ADXL345_U.h>
 #include <TM1637Display.h>
 #include "Freenove_WS2812_Lib_for_ESP32.h"
+
 // ***************************************************************************
 // GPIO definitions
-#define PIN_TOUCH7 27
 #define PIN_CLK 33 // CLK pin connection to the display
 #define PIN_DIO 25 // DIO pin connection to the display
-#define PIN_RGB_LED 16 // RGB LED
 // we need to use non-standard I2C pins..
 #define I2C_SDA 13
 #define I2C_CLK 14
@@ -29,10 +36,16 @@ Adafruit_ADXL345_Unified adxl = Adafruit_ADXL345_Unified(12345);
 // 4-digit display
 TM1637Display tm(PIN_CLK, PIN_DIO);
 
-time_t timestamp;
-float previousKnockTime = -1.0;
-float lastKnockTime = -1.0;
-float currentTime;
+// Time of the previous knock in seconds
+float fPreviousKnockTime = -1.0;
+
+// Time of the most recent knock in seconds
+float fLastKnockTime = -1.0;
+
+// Current time in relation to when the program started in seconds
+float fCurrentTime;
+
+
 // ***************************************************************************
 void setup() {
   // init serial monitor
@@ -50,80 +63,101 @@ void setup() {
     Serial.println("No ADXL345 detected. Check wiring..");
     while(1);
   }
+  
   /* Set the range to whatever is appropriate for your project */
   adxl.setRange(ADXL345_RANGE_16_G);
   tm.setBrightness(2);
+  
   // clear display
   tm.clear();
 }
+
 // ***************************************************************************
-// print DHT-20 values..
-void doDHT20() {
-  sensors_event_t humidity, temp;
-  // request DH20 sensor values
-  aht.getEvent(&humidity, &temp);
-  // print temp/humidity
-  Serial.printf("Temperature = %.2f deg C, Humidty = %.1f %%rH\n", temp.temperature,
-  humidity.relative_humidity);
-}
-// ***************************************************************************
+//
+// Displays the temperature of the room on the digital display. 
+// Discard the deicmal points and uses the last 2 digits of the display to indicate the
+// measurement is in degrees celsius
+//
 void displayTemperature(){
   sensors_event_t humidity, temp;
-  // request DH20 sensor values
+
+  //Bit layout 0b0DPGFEDCBA
   aht.getEvent(&humidity, &temp);
-  tm.showNumberDecEx(temp.temperature * 100, 0b01000000, true, 4, 0);
-  // print temp/humidity
-  Serial.printf("Temperature = %.2f deg C, Humidty = %.1f %%rH\n", temp.temperature,
-  humidity.relative_humidity);
+  uint8_t degreeCelsius[] = {0b001100011, 0b000111001};
+  tm.showNumberDec(temp.temperature, false, 2, 0);
+  tm.setSegments(degreeCelsius, 2, 2);
+  
+  // print temp
+  Serial.printf("Temperature = %.2f deg C\n", temp.temperature);
 }
+
+
 // ***************************************************************************
+//
+// Displays the humidity of the room on the digital display. 
+// Discard the deicmal points and uses the last 2 digits of the display to indicate the
+// measurement is in rH 
+//
 void displayHumidity(){
   sensors_event_t humidity, temp;
-  // request DH20 sensor values
   aht.getEvent(&humidity, &temp);
-  tm.showNumberDec(humidity.relative_humidity, false, 4);
-  // print temp/humidity
-  Serial.printf("Temperature = %.2f deg C, Humidty = %.1f %%rH\n", temp.temperature,
-  humidity.relative_humidity);
+  
+  //Bit layout 0b0DPGFEDCBA
+  uint8_t rh[] = {0b001010000, 0b001110110};
+  tm.showNumberDec(humidity.relative_humidity, false, 2, 0);
+  tm.setSegments(rh, 2, 2);
+
+  // print humidity
+  Serial.printf("Humidty = %.1f %%rH\n", humidity.relative_humidity);
 }
+
 // ***************************************************************************
-// get and print accelerometer values
+// Get accelerometer values.
+// If the z accel. is greater than gravity a knock is detected.
+// Show temperature for a single knock and humidity for a double knock
+//
 void doADXL345() {
   sensors_event_t accel;
   
   // request ADXL345 Sensor values
   adxl.getEvent(&accel);
   float z = accel.acceleration.z;
-  float readTime = time(&timestamp);
+  float readTime = millis() / 1000;
 
+  // z acceleration being greater than gravity (approx. -10) indicates a knock
   if(z > -10){
-    previousKnockTime = lastKnockTime;
-    lastKnockTime = time(&timestamp);
+    fPreviousKnockTime = fLastKnockTime;
+    fLastKnockTime = millis() / 1000;
     
-    if(lastKnockTime - previousKnockTime > 1)
-      displayTemperature();
-    else
-      displayHumidity();
+    //Handles the first knock event differently
+    if(fPreviousKnockTime == -1){
+      delay(1);
+      if(fPreviousKnockTime > 1)
+        displayHumidity();
+      else
+        displayTemperature();
+    }else{
+      //If knocks are more than a second a part it is not a double knock
+      if(fLastKnockTime - fPreviousKnockTime > 1)
+        displayTemperature();
+      else
+        displayHumidity();
+    }
+    
 
-    Serial.printf("KNOCK TIME: %.2f \n", lastKnockTime);
-
-    // // display results
-    // Serial.printf("X = %.2f, Y = %.2f, Z = %.2f m/s^2\n", accel.acceleration.x,
-    // accel.acceleration.y, accel.acceleration.z);
+    Serial.printf("KNOCK TIME: %.2f \n", fLastKnockTime);
   }
-}
-// ***************************************************************************
-// display test
-void doTM1637() {
-  static int i;
-  tm.showNumberDec(i, true, 4, 0);
-  ++i;
 }
 
 // ***************************************************************************
 void loop() {
-  currentTime = time(&timestamp);
-  if(currentTime - lastKnockTime > 5)
-    tm.clear();
+  // Gets the current time
+  fCurrentTime = millis() / 1000;
+  
+  //Knock logic
   doADXL345();
+  
+  //Clears the display if its been 5 seconds since a knock
+  if(fCurrentTime - fLastKnockTime > 5)
+    tm.clear();
 }
