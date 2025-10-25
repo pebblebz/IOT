@@ -26,6 +26,22 @@ String alarmTime;
 bool alarmOn;
 int displayBrightness;
 
+void sendCommandInstructions(){
+    // Send command info to bluetooth serial
+    if(BT.connected()){
+        
+        BT.println("For set up here are the commands: ");
+        BT.print("\n\nSSID: \nCommand: ssid example-ssid");
+        BT.print("\n\nWifi Password: \nCommand: pass example-pass");
+        BT.print("\n\nUTC Offset:  \nCommand: UTC +03 \nMust be a valid UTS value from +01 to -12");
+        BT.print("\n\nDST: \nCommand: dst 0 \nWill only accept 0 or 1");
+        BT.print("\n\nAlarm Time: \nCommand: at 13:12 \nWill only accept HH:MM format");
+        BT.print("\n\nAlarm On: \nCommand: ao 0 \nWill only accept 0 or 1");
+        BT.print("\n\nDisplay Brightness: \nCommand: db 6 \nWill only accept values 1 - 10");
+    }else{
+        Serial.println("Couldn't send commands");
+    }
+}
 
 void getValuesFromFlash(){
 
@@ -34,35 +50,29 @@ void getValuesFromFlash(){
 
     // Check to see if preferences have been initialized
     if(!initialized){ 
+        Serial.println("Preferences not initialized");
         myPrefs.end();
         myPrefs.begin(PREF_NAME, RW_MODE);
 
         // Create empty versions of the key:value pairs
-        myPrefs.putString(SSID_KEY, "");
-        myPrefs.putString(PASS_KEY, "");
-        myPrefs.putString(UTC_KEY, "");
+        myPrefs.putString(SSID_KEY, "Test");
+        myPrefs.putString(PASS_KEY, "Test");
+        myPrefs.putString(UTC_KEY, "Test");
         myPrefs.putBool(DST_KEY, false);
-        myPrefs.putString(ALARM_TIME_KEY, "");
+        myPrefs.putString(ALARM_TIME_KEY, "Test");
         myPrefs.putBool(ALARM_ON_KEY, false);
-        myPrefs.putInt(BRIGHTNESS_KEY, 1);
+        myPrefs.putInt(BRIGHTNESS_KEY, 8);
 
         myPrefs.putBool("init", true);
 
         myPrefs.end();
         myPrefs.begin(PREF_NAME, RO_MODE);
 
-
-        // Send command info to bluetooth serial
-        BT.write(Serial.println("No Config data saved."));
-        BT.write(Serial.println("The following values must be set: "));
-        BT.write(Serial.print("\n\nSSID: \n\tCommand: ssid example-ssid"));
-        BT.write(Serial.print("\n\nWifi Password: \n\tCommand: pass example-pass"));
-        BT.write(Serial.print("\n\nUTC Offset:  \n\tCommand: UTC +03 \n\t Rules: Must be a valid UTS value from +01 to -12"));
-        BT.write(Serial.print("\n\nDST: \n\tCommand: dst 0 \n\tRules: Will only accept 0 or 1"));
-        BT.write(Serial.print("\n\nAlarm Time: \n\tCommand: at 13:12 \n\tRules: Will only accept HH:MM format"));
-        BT.write(Serial.print("\n\nAlarm On: \n\tCommand: ao 0 \n\tRules: Will only accept 0 or 1"));
-        BT.write(Serial.print("\n\nDisplay Brightness: \n\tCommand: db 6 \n\tRules: Will only accept values 1 - 10"));
+        BT.println("No Config data saved.");
+        sendCommandInstructions();
     }
+    
+    Serial.println("Getting values from preferences: \n");
 
     ssid = myPrefs.getString(SSID_KEY);
     password = myPrefs.getString(PASS_KEY);
@@ -71,6 +81,16 @@ void getValuesFromFlash(){
     alarmTime = myPrefs.getString(ALARM_TIME_KEY);
     alarmOn = myPrefs.getBool(ALARM_ON_KEY);
     displayBrightness = myPrefs.getInt(BRIGHTNESS_KEY);
+
+    if(BT.connected()){
+        BT.println("SSID: " + ssid);
+        BT.println("Password: " + password);
+        BT.println("UTC Offset: " + UtcOffset);
+        BT.println("DST: " + dst);
+        BT.println("Alarm Time: " + alarmTime);
+        BT.println("Alarm On: " + alarmOn);
+        BT.println("Display Brightness: " + displayBrightness);
+    }
 
     myPrefs.end();
 }
@@ -96,21 +116,20 @@ void setAlarmOn(){}
 void setBrightness(){}
 
 void loop() {
-    if(BT.available() && setUp){
+    if(BT.connected() && setUp){
         setUp = false;
-        Serial.print("Setting Up.... ");
+        // myPrefs.begin(PREF_NAME, RW_MODE);
+        // myPrefs.clear();
+        Serial.println("Setting Up.... ");
+        BT.println("Setting Up....");
         getValuesFromFlash();
-    }else{
+        sendCommandInstructions();
+    }else if (setUp){
         Serial.println("Running");
         delay(2000);
-    }
-       
+    }     
 
-    // // echo serial console to Bluetooth client...
-    // if ( Serial.available() )
-    //     BT.write(Serial.read());
-
-    // // echo data from Bluetooth client to serial console...
-    // if ( BT.available() )
-    //     Serial.write(BT.read());
+    // echo data from Bluetooth client to serial console...
+    if ( BT.available() )
+      Serial.write(BT.read());
 }
