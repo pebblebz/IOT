@@ -1,7 +1,17 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <BluetoothSerial.h>
+#include <TM1637Display.h>
+#include <Wire.h>
 
+// ***************************************************************************
+// GPIO definitions
+#define PIN_CLK 33 // CLK pin connection to the display
+#define PIN_DIO 25 // DIO pin connection to the display
+
+#define PIN_BLUE_LED 2
+
+// ***************************************************************************
 // Preferences constants
 #define RW_MODE false
 #define RO_MODE true
@@ -14,6 +24,12 @@
 #define ALARM_ON_KEY "ao"
 #define BRIGHTNESS_KEY "db"
 
+// ***************************************************************************
+// 4-digit display (TM1637)
+TM1637Display tm(PIN_CLK, PIN_DIO);
+
+// ***************************************************************************
+// Global Variables
 BluetoothSerial BT;
 Preferences myPrefs;
 bool setUp = true;
@@ -22,18 +38,23 @@ String ssid;
 String password;
 String UtcOffset;
 bool dst;
+
 String alarmTime;
 bool alarmOn;
+String currentTime;
+
 int displayBrightness;
 
-
-void getValuesFromFlash(){
+// ***************************************************************************
+void getValuesFromFlash()
+{
 
     myPrefs.begin(PREF_NAME, RO_MODE);
     bool initialized = myPrefs.isKey("init");
 
     // Check to see if preferences have been initialized
-    if(!initialized){ 
+    if (!initialized)
+    {
         myPrefs.end();
         myPrefs.begin(PREF_NAME, RW_MODE);
 
@@ -50,7 +71,6 @@ void getValuesFromFlash(){
 
         myPrefs.end();
         myPrefs.begin(PREF_NAME, RO_MODE);
-
 
         // Send command info to bluetooth serial
         BT.write(Serial.println("No Config data saved."));
@@ -75,36 +95,115 @@ void getValuesFromFlash(){
     myPrefs.end();
 }
 
-void setup() {
+// ***************************************************************************
+void setup()
+{
     Serial.begin(115200);
+
+    pinMode(PIN_BLUE_LED, OUTPUT);
+
     // init Bluetooth with a device name
     BT.begin("Pebblebs");
+
+    // 4-DIGIT LED setup. brightness=0 (dim), 7=max
+    tm.setBrightness(7);
+    // clear display
+    tm.clear();
 }
 
-void setSSID(){}
+// ***************************************************************************
+void setSSID() {}
 
-void setPass(){}
+void setPass() {}
 
-void setLocalTimeOffset(){}
+void setDST() {}
 
-void setDST(){}
+void setAlarmTime() {}
 
-void setAlarmTime(){}
+void setAlarmOn() {}
 
-void setAlarmOn(){}
+void setBrightness(int level)
+{
+    if (level < 0)
+        level = 0;
+    if (level > 7)
+        level = 7;
 
-void setBrightness(){}
+    // 4-DIGIT LED setup. brightness=0 (dim), 7=max
+    tm.setBrightness(level);
+}
 
-void loop() {
-    if(BT.available() && setUp){
+// apply UTC offset and DST
+String setLocalTimeOffset(struct tm timeinfo)
+{
+    int offsetHours = UtcOffset.toInt();
+    if (dst)
+        offsetHours += 1;
+    time_t rawTime = mktime(&timeinfo) + (offsetHours * 3600);
+    struct tm *local = localtime(&rawTime);
+
+    char buffer[6];
+    strftime(buffer, sizeof(buffer), "%H:%M", local);
+    return String(buffer);
+}
+
+void fetchTime()
+{
+    struct tm timeinfo;
+    if (!getLocalTime(&timeinfo))
+    {
+        Serial.println("Failed to obtain time");
+        currentTime = "----";
+        return;
+    }
+    currentTime = setLocalTimeOffset(timeinfo);
+}
+
+void updateDisplay()
+{
+    static unsigned long lastToggle = 0;
+    static bool colon = false;
+    unsigned long now = millis();
+
+    if (now - lastToggle >= 1000)
+    {
+        colon = !colon;
+        lastToggle = now;
+    }
+
+    int displayTime = currentTime.substring(0, 2).toInt() * 100 + currentTime.substring(3, 5).toInt();
+    tm.showNumberDecEx(displayTime, colon ? 0b01000000 : 0, true);
+}
+
+// alarm handler
+void checkAlarm()
+{
+    if (!alarmOn)
+        return;
+    if (currentTime == alarmTime)
+    {
+        digitalWrite(PIN_BLUE_LED, millis() / 500 % 2); // flash every 500ms
+    }
+    else
+    {
+        digitalWrite(PIN_BLUE_LED, LOW);
+    }
+}
+
+// ***************************************************************************
+void loop()
+{
+    if (BT.available() && setUp)
+    {
         setUp = false;
         Serial.print("Setting Up.... ");
         getValuesFromFlash();
-    }else{
+    }
+    else
+    {
         Serial.println("Running");
         delay(2000);
     }
-       
 
     // // echo serial console to Bluetooth client...
     // if ( Serial.available() )
@@ -113,4 +212,8 @@ void loop() {
     // // echo data from Bluetooth client to serial console...
     // if ( BT.available() )
     //     Serial.write(BT.read());
+
+    fetchTime();
+    updateDisplay();
+    checkAlarm();
 }
