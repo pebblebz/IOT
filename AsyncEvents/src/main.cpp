@@ -1,3 +1,8 @@
+// Statement of Authorship:
+// I, Fiona Wilson 000877910 certify this material is my original work. 
+// I have not shared this file. No other person's work has been used without due acknowledgement
+
+
 #include <Arduino.h>
 #include <WiFi.h>
 #include "secrets.h"
