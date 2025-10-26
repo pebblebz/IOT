@@ -1,11 +1,30 @@
+// COMP-10184 - Mohawk College
+// IoT Project - Alarm Clock
+// 
+// DESCRIBE PROGRAM
+// 
+// @author Fiona Wilson
+// @id 000877910
+// 
+// @author Phaedra Buzek
+// @id 
+// 
+// Fiona and Phaedra created this work and have not shared it with anyone else.
+
 #include <Arduino.h>
 #include <Preferences.h>
 #include <BluetoothSerial.h>
 
 // Preferences constants
+
+// Preferences write mode
 #define RW_MODE false
+// Preferences read mode
 #define RO_MODE true
+// Preference name
 #define PREF_NAME "myPrefs"
+
+// Preference key constants
 #define SSID_KEY "SSID"
 #define PASS_KEY "Password"
 #define UTC_KEY "UTC"
@@ -14,13 +33,19 @@
 #define ALARM_ON_KEY "ao"
 #define BRIGHTNESS_KEY "db"
 
+// UTC offsets supported in this program.
 String availableUtcOffsets[] = {"+01", "+02", "+03", "+03:30", "+04", "+04:30", "+05", "+05:30", "+05:45", "+06",
     "+06:30", "+06:30", "+07", "+08", "+08:45", "+09", "+09:30", "+10", "+10:30", "+11", "+12", "+12:45", "+13", "+13:45", "+14",
     "-01", "-02", "-02:30", "-03", "-03:30", "-04", "-04:30", "-05", "-06", "-07", "-08", "-09", "-09:30", "-10", "-11", "-12" };
 
+// Bluetooth
 BluetoothSerial BT;
+// Preference
 Preferences myPrefs;
+// Has the program done set up
 bool setUp = true;
+// Does the wifi need to be reconnected with new values
+bool wifiCredentialsChanged;
 
 String ssid;
 String password;
@@ -30,6 +55,10 @@ String alarmTime;
 bool alarmOn;
 int displayBrightness;
 
+// ***********************************************
+// Sends the command info to the BT Terminal.
+// Gives an example command and rles if relevant.
+// 
 void sendCommandInstructions(){
     // Send command info to bluetooth serial
     if(BT.connected()){
@@ -47,6 +76,11 @@ void sendCommandInstructions(){
     }
 }
 
+// ***********************************************
+// Checks to see if the preferences have been initialized. If not create blank values in the necessary preferences.
+// 
+// Always read the values from flash -> Send the command instructions. -> Show the user the current values. 
+// 
 void getValuesFromFlash(){
 
     myPrefs.begin(PREF_NAME, RO_MODE);
@@ -73,7 +107,7 @@ void getValuesFromFlash(){
         myPrefs.begin(PREF_NAME, RO_MODE);
 
         BT.println("No Config data saved.");
-        sendCommandInstructions();
+        
     }
     
     Serial.println("Getting values from preferences: \n");
@@ -86,6 +120,9 @@ void getValuesFromFlash(){
     alarmOn = myPrefs.getBool(ALARM_ON_KEY);
     displayBrightness = myPrefs.getInt(BRIGHTNESS_KEY);
 
+    sendCommandInstructions();
+
+    BT.println("\nCurent Values:\n");
     if(BT.connected()){
         BT.println("SSID: " + ssid);
         BT.println("Password: " + password);
@@ -99,72 +136,113 @@ void getValuesFromFlash(){
     myPrefs.end();
 }
 
-void setSSID(String command){
-    String userSent = command.substring(4);
-    userSent.trim();
-
-    ssid = userSent;
+// ***********************************************
+// Sets a bool String in preferences.
+// Starts the pref in write mode, set the value, and end preferences.
+// 
+// @param key The key for the value being set in preferences
+// @param value The value to set
+void setKeyValuePair(const char *key, String value){
     myPrefs.begin(PREF_NAME, RW_MODE);
-    myPrefs.putString(SSID_KEY, ssid);
+    myPrefs.putString(key, value);
     myPrefs.end();
+}
+
+// ***********************************************
+// Sets a bool value in preferences.
+// Starts the pref in write mode, set the value, and end preferences.
+// 
+// @param key The key for the value being set in preferences
+// @param value The value to set
+void setKeyValuePair(const char *key, bool value){
+    myPrefs.begin(PREF_NAME, RW_MODE);
+    myPrefs.putBool(key, value);
+    myPrefs.end();
+}
+
+// ***********************************************
+// Sets an integer value in preferences.
+// Starts the pref in write mode, set the value, and end preferences.
+// 
+// @param key The key for the value being set in preferences
+// @param value The value to set
+void setKeyValuePair(const char *key, int value){
+    myPrefs.begin(PREF_NAME, RW_MODE);
+    myPrefs.putInt(key, value);
+    myPrefs.end();
+}
+
+// ***********************************************
+// The template to set the preferences value. 
+// 
+// Helps condense the code a bit.
+// 
+// @param T
+template <typename T>
+void setPrefValue(char *key, T value){ setKeyValuePair(key, value); }
+
+
+// ***********************************************
+// Set the ssid value and set the new value in preferences.
+// 
+// Allows any string value.
+// 
+// If an incorrect value is sent. Send Error/Success message over BT Serial
+// 
+// @param command The value the user puts after the command
+void setSSID(String command){
+    command.trim();
+    ssid = command;
+    setPrefValue(SSID_KEY, ssid);
 
     BT.println("Successfully set SSID.");
+    wifiCredentialsChanged = true;
     Serial.println(ssid);
 }
 
+// ***********************************************
+// Set the password value and set the new value in preferences.
+// 
+// Allows any string value.
+// 
+// If an incorrect value is sent. Send Error/Success message over BT Serial
+// 
+// @param command The value the user puts after the command
 void setPass(String command){
-    String userSent = command.substring(4);
-    userSent.trim();
-
-    password = userSent;
-    myPrefs.begin(PREF_NAME, RW_MODE);
-    myPrefs.putString(PASS_KEY, password);
-    myPrefs.end();
+    command.trim();
+    password = command;
+    setPrefValue(PASS_KEY, password);
 
     BT.println("Successfully set Password.");
+    wifiCredentialsChanged = true;
     Serial.println(password);
 }
 
-void setDST(String command){
-    String userSent = command.substring(3);
-    userSent.trim();
-    bool validDst = false;
-
-    if(userSent == "0" || userSent == "1")
-        validDst = true;
-
-    if(validDst){
-        dst = userSent;
-
-        myPrefs.begin(PREF_NAME, RW_MODE);
-        myPrefs.putBool(DST_KEY, dst);
-        myPrefs.end();
-
-        BT.println("Successfully set DST.");
-        Serial.println(dst);
-    }else{
-        BT.println("Invalid DST value. Try again.");
-    }
-}
-
+// ***********************************************
+// Set the utc offset value and set the new value in preferences.
+// 
+// Do not allow values unless they are a valid offset.
+// Check based on supplied valid utc offsets
+// 
+// If an incorrect value is sent. Send Error/Success message over BT Serial
+// 
+// @param command The value the user puts after the command
 void setLocalTimeOffset(String command){
-    String userSent = command.substring(3);
-    userSent.trim();
+    command.trim();
     bool validUtc = false;
 
+    // Check if the value the user sent is in the array of accepted values.
     for(int i = 0; i < availableUtcOffsets->length(); i++ ){
-        if(availableUtcOffsets[i] == userSent){
+        if(availableUtcOffsets[i] == command){
             validUtc = true;
             break;
         }
     }
 
+    // If a valid utc offset set the values.
     if(validUtc){
-        utcOffset = userSent;
-
-        myPrefs.begin(PREF_NAME, RW_MODE);
-        myPrefs.putString(UTC_KEY, utcOffset);
-        myPrefs.end();
+        utcOffset = command;
+        setPrefValue(UTC_KEY, utcOffset);
 
         BT.println("Successfully set UTC Offset.");
         Serial.println(utcOffset);
@@ -173,21 +251,54 @@ void setLocalTimeOffset(String command){
     }
 }
 
+// ***********************************************
+// Set the dst on value and set the new value in preferences.
+// 
+// Do not allow values unless they follow are 0 or 1
+// 
+// If an incorrect value is sent. Send Error/Success message over BT Serial
+// 
+// @param command The value the user puts after the command
+void setDST(String command){
+    command.trim();
+    bool validDst = false;
+
+    // Check for a correct value. 0 -> false, 1 -> true
+    if(command == "0" || command == "1")
+        validDst = true;
+
+    if(validDst){
+        dst = command;
+        setPrefValue(DST_KEY, dst);
+
+        BT.println("Successfully set DST.");
+        Serial.println(dst);
+    }else{
+        BT.println("Invalid DST value. Try again.");
+    }
+}
+
+// ***********************************************
+// Set the alarm on value and set the new value in preferences.
+// 
+// Do not allow values unless they follow are 0 or 1
+// 
+// If an incorrect value is sent. Send Error/Success message over BT Serial
+// 
+// @param command The value the user puts after the command
 void setAlarmOn(String command){
     String userSent = command.substring(2);
     userSent.trim();
     bool validAo = false;
 
+    // Check for a correct value. 0 -> false, 1 -> true
     if(userSent == "0" || userSent == "1")
         validAo = true;
 
     if(validAo){
         alarmOn = userSent;
-
-        myPrefs.begin(PREF_NAME, RW_MODE);
-        myPrefs.putBool(ALARM_ON_KEY, alarmOn);
-        myPrefs.end();
-
+        setPrefValue(ALARM_ON_KEY, alarmOn);
+    
         BT.println("Successfully set Alarm ON.");
         Serial.println(alarmOn);
     }else{
@@ -195,40 +306,41 @@ void setAlarmOn(String command){
     }
 }
 
-void setup() {
-    Serial.begin(115200);
-    // init Bluetooth with a device name
-    BT.begin("Pebblebs");
-}
-
+// ***********************************************
+// Set the alarm time value and set the new value in preferences.
+// 
+// Do not allow values unless they follow the HH:MM format.
+// HH must be a value from 1-24
+// MM must be a value from 0-59
+// 
+// If an incorrect value is sent. Send Error/Success message over BT Serial
+// 
+// @param command The command the user sent. Including at command start.
 void setAlarmTime(String command){
     String userSent = command.substring(2);
     userSent.trim();
     bool validHour = false;
     bool validMinute = false;
 
+    // Get HH, MM and semicolon
     String hourValue = userSent.substring(0, 2);
     String semiColon = userSent.substring(2,3);
     String minuteValue = userSent.substring(3,5);
 
-    if(hourValue.length() == 2){
-        int hour = hourValue.toInt();
+    // Confirm the hour is an int between 1-24
+    int hour = hourValue.toInt();
         if(hour >= 1 && hour <= 24)
             validHour = true;
-    }
 
-    if(minuteValue.length() == 2){
-        int minute = minuteValue.toInt();
+    // Confirm the hour is an int between 0-59
+    int minute = minuteValue.toInt();
         if(minute >= 0 && minute <= 59)
             validMinute = true;
-    }
 
+    // If hour and minute is valid and semicolon is in the correct spot -> Set new alarm time
     if(validMinute && validHour && semiColon == ":"){
         alarmTime = userSent;
-
-        myPrefs.begin(PREF_NAME, RW_MODE);
-        myPrefs.putString(ALARM_TIME_KEY, alarmTime);
-        myPrefs.end();
+        setPrefValue(ALARM_TIME_KEY, alarmTime);
 
         BT.println("Successfully set Alarm Time Offset.");
         Serial.println(alarmTime);
@@ -243,60 +355,77 @@ void setAlarmTime(String command){
     }
 }
 
+// ***********************************************
+// Set the display brightness value and set the new value in preferences.
+// 
+// Do not allow values outside the range 1-10. 
+// If an incorrect value is sent. Send Error/Success message over BT Serial
+// 
+// @param command The value the user puts after the command
 void setBrightness(String command){
-    String userSent = command.substring(2);
-    userSent.trim();
+    command.trim();
+    
     bool validDb = false;
-
-    int brightness = userSent.toInt();
+    int brightness = command.toInt();
 
     if(brightness >= 1 && brightness <= 10)
         validDb = true;
 
     if(validDb){
-        displayBrightness = userSent.toInt();
-
-        myPrefs.begin(PREF_NAME, RW_MODE);
-        myPrefs.putInt(BRIGHTNESS_KEY, displayBrightness);
-        myPrefs.end();
-
+        displayBrightness = command.toInt();
+        setPrefValue(BRIGHTNESS_KEY, displayBrightness);
+    
         BT.println("Successfully set Display Brightness.");
         Serial.println(displayBrightness);
-    }else{
+    }else
         BT.println("Invalid display brightness value. Try again.");
-    }
 }
 
+void setup() {
+    
+    Serial.begin(115200);
+
+    // init Bluetooth with a device name
+    BT.begin("Pebblebs");
+}
+
+
 void loop() {
+    // If this is the first connection get values from flash.
     if(BT.connected() && setUp){
         setUp = false;
         BT.println("Setting Up....");
         getValuesFromFlash();
-        sendCommandInstructions();
     }else if (setUp){
         Serial.println("Running");
         delay(2000);
-    }     
+    }
 
-    // echo data from Bluetooth client to serial console...
+    // MAY NOT NEED
+    // If the Bluetooth Terminal is disconnected get reset set up var.
+    if(BT.disconnect())
+        setUp = true;
+
+    // Listen for commands from the Bluetooth terminal...
+    // If a recognized command call set up function
     if ( BT.available() ){
         String userCommand = BT.readString();
         
         bool ssidComand = userCommand.startsWith("ssid");
         if(ssidComand)
-            setSSID(String(userCommand));
+            setSSID(userCommand.substring(4));
 
         bool passComand = userCommand.startsWith("pass");
         if(passComand)
-            setPass(userCommand);
+            setPass(userCommand.substring(4));
 
         bool utcCommand = userCommand.startsWith("utc");
         if(utcCommand)
-            setLocalTimeOffset(userCommand);
+            setLocalTimeOffset(userCommand.substring(3));
 
         bool dstCommand = userCommand.startsWith("dst");
         if(dstCommand)
-            setDST(userCommand);
+            setDST(userCommand.substring(3));
 
         bool atCommand = userCommand.startsWith("at");
         if(atCommand)
@@ -304,10 +433,10 @@ void loop() {
 
         bool aoCommand = userCommand.startsWith("ao");
         if(aoCommand)
-            setAlarmOn(userCommand);
+            setAlarmOn(userCommand.substring(2));
 
         bool dbCommand = userCommand.startsWith("db");
         if(dbCommand)
-            setBrightness(userCommand);
-    }
+            setBrightness(userCommand.substring(2));
+    }   
 }
