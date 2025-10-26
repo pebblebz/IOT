@@ -7,7 +7,7 @@
 // @id 000877910
 //
 // @author Phaedra Buzek
-// @id
+// @id 000907515
 //
 // Fiona and Phaedra created this work and have not shared it with anyone else.
 
@@ -59,9 +59,7 @@ const uint8_t loadingSegment[] = {
 // ***************************************************************************
 // Global Variables
 // UTC offsets supported in this program.
-String availableUtcOffsets[] = {"+01", "+02", "+03", "+03:30", "+04", "+04:30", "+05", "+05:30", "+05:45", "+06",
-                                "+06:30", "+06:30", "+07", "+08", "+08:45", "+09", "+09:30", "+10", "+10:30", "+11", "+12", "+12:45", "+13", "+13:45", "+14",
-                                "-01", "-02", "-02:30", "-03", "-03:30", "-04", "-04:30", "-05", "-06", "-07", "-08", "-09", "-09:30", "-10", "-11", "-12"};
+String availableUtcOffsets[] = {"+01", "+02", "+03", "+03:30", "+04", "+04:30", "+05", "+05:30", "+05:45", "+06", "+06:30", "+06:30", "+07", "+08", "+08:45", "+09", "+09:30", "+10", "+10:30", "+11", "+12", "+12:45", "+13", "+13:45", "+14", "-01", "-02", "-02:30", "-03", "-03:30", "-04", "-04:30", "-05", "-06", "-07", "-08", "-09", "-09:30", "-10", "-11", "-12"};
 
 // Bluetooth
 BluetoothSerial BT;
@@ -83,8 +81,6 @@ unsigned long lastDisplayUpdate = 0;
 unsigned long lastTimeSync = 0;
 bool colonState = false;
 
-// ***************************************************************************
-
 // ***********************************************
 // Sends the command info to the BT Terminal.
 // Gives an example command and rles if relevant.
@@ -102,11 +98,36 @@ void sendCommandInstructions()
         BT.print("\n\nDST: \nCommand: dst 0 \nWill only accept 0 or 1");
         BT.print("\n\nAlarm Time: \nCommand: at 13:12 \nWill only accept HH:MM format");
         BT.print("\n\nAlarm On: \nCommand: ao 0 \nWill only accept 0 or 1");
-        BT.print("\n\nDisplay Brightness: \nCommand: db 6 \nWill only accept values 1 - 10");
+        BT.print("\n\nDisplay Brightness: \nCommand: db 6 \nWill only accept values 0 - 7");
     }
     else
     {
         Serial.println("Couldn't send commands");
+    }
+}
+
+// ***********************************************
+// Connects to WiFi using stored credentials.
+void connectWiFi()
+{
+    tm.setSegments(loadingSegment); // show ---- while connecting
+    WiFi.begin(ssid, password);
+    Serial.print("Connecting to WiFi");
+
+    unsigned long start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < 15000)
+    {
+        Serial.print(".");
+    }
+
+    if (WiFi.status() == WL_CONNECTED)
+    {
+        Serial.println("WiFi connected");
+    }
+    else
+    {
+        Serial.println("WiFi failed");
+        tm.setSegments(loadingSegment); // stay ---- if failed
     }
 }
 
@@ -172,29 +193,7 @@ void getValuesFromFlash()
     myPrefs.end();
 
     tm.setBrightness(displayBrightness);
-}
-
-void connectWiFi()
-{
-    tm.setSegments(loadingSegment); // show ---- while connecting
-    WiFi.begin(ssid.c_str(), password.c_str());
-    Serial.print("Connecting to WiFi");
-
-    unsigned long start = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - start < 15000)
-    {
-        Serial.print(".");
-    }
-
-    if (WiFi.status() == WL_CONNECTED)
-    {
-        Serial.println("WiFi connected");
-    }
-    else
-    {
-        Serial.println("WiFi failed");
-        tm.setSegments(loadingSegment); // stay ---- if failed
-    }
+    connectWiFi();
 }
 
 // ***********************************************
@@ -363,17 +362,16 @@ void setDST(String command)
 // @param command The value the user puts after the command
 void setAlarmOn(String command)
 {
-    String userSent = command.substring(2);
-    userSent.trim();
+    command.trim();
     bool validAo = false;
 
     // Check for a correct value. 0 -> false, 1 -> true
-    if (userSent == "0" || userSent == "1")
+    if (command == "0" || command == "1")
         validAo = true;
 
     if (validAo)
     {
-        alarmOn = userSent;
+        alarmOn = command;
         setPrefValue(ALARM_ON_KEY, alarmOn);
 
         BT.println("Successfully set Alarm ON.");
@@ -389,7 +387,7 @@ void setAlarmOn(String command)
 // Set the alarm time value and set the new value in preferences.
 //
 // Do not allow values unless they follow the HH:MM format.
-// HH must be a value from 1-24
+// HH must be a value from 0-23
 // MM must be a value from 0-59
 //
 // If an incorrect value is sent. Send Error/Success message over BT Serial
@@ -407,9 +405,9 @@ void setAlarmTime(String command)
     String semiColon = userSent.substring(2, 3);
     String minuteValue = userSent.substring(3, 5);
 
-    // Confirm the hour is an int between 1-24
+    // Confirm the hour is an int between 0-23
     int hour = hourValue.toInt();
-    if (hour >= 1 && hour <= 24)
+    if (hour >= 0 && hour <= 23)
         validHour = true;
 
     // Confirm the hour is an int between 0-59
@@ -452,13 +450,16 @@ void setBrightness(String command)
     bool validDb = false;
     int brightness = command.toInt();
 
-    if (brightness >= 1 && brightness <= 10)
+    if (brightness >= 0 && brightness <= 7)
         validDb = true;
 
     if (validDb)
     {
         displayBrightness = command.toInt();
         setPrefValue(BRIGHTNESS_KEY, displayBrightness);
+
+        // 4-DIGIT LED setup. brightness=0 (dim), 7=max
+        tm.setBrightness(displayBrightness);
 
         BT.println("Successfully set Display Brightness.");
         Serial.println(displayBrightness);
@@ -479,25 +480,12 @@ void setup()
     tm.setBrightness(7);
     // clear display
     tm.clear();
-
-    connectWiFi();
+    tm.setSegments(loadingSegment); // show ---- while connecting
 
     configTime(0, 0, ntpServer);
 }
 
 // ***************************************************************************
-
-// void setBrightness(int level)
-// {
-//     if (level < 0)
-//         level = 0;
-//     if (level > 7)
-//         level = 7;
-
-//     // 4-DIGIT LED setup. brightness=0 (dim), 7=max
-//     tm.setBrightness(level);
-// }
-
 // apply UTC offset and DST
 String getLocalTimeString(struct tm timeinfo)
 {
@@ -531,8 +519,6 @@ void updateDisplay()
 
     unsigned long now = millis();
 
-    Serial.println("CURRENT TIME: " + currentTime);
-
     if (now - lastDisplayUpdate >= 1000)
     {
         colonState = !colonState;
@@ -548,7 +534,7 @@ void checkAlarm()
 {
     static unsigned long alarmStart = 0;
 
-    if (!alarmOn || currentTime.length() != 5)
+    if (!alarmOn)
     {
         digitalWrite(PIN_BLUE_LED, LOW);
         return;
@@ -560,11 +546,12 @@ void checkAlarm()
             alarmStart = millis();
         if (millis() - alarmStart < 60000)
         {
-            digitalWrite(PIN_BLUE_LED, (millis() / 300) % 2); // flash
+            digitalWrite(PIN_BLUE_LED, (millis() / 500) % 2);
         }
         else
         {
             digitalWrite(PIN_BLUE_LED, LOW);
+            alarmStart = 0; // Reset alarmStart after the alarm duration
         }
     }
     else
@@ -584,29 +571,20 @@ void loop()
         BT.println("Setting Up....");
         getValuesFromFlash();
     }
-    else if (setUp)
-    {
-        Serial.println("Running");
-        delay(2000);
-    }
-
-    // MAY NOT NEED
-    // If the Bluetooth Terminal is disconnected get reset set up var.
-    if (BT.disconnect())
-        setUp = true;
-
-    // // echo data from Bluetooth client to serial console...
-    // if ( BT.available() )
-    //     Serial.write(BT.read());
+    // else if (setUp)
+    // {
+    //     Serial.println("Running");
+    //     delay(2000);
+    // }
 
     fetchTime();
     updateDisplay();
     checkAlarm();
-    
     // Listen for commands from the Bluetooth terminal...
     // If a recognized command call set up function
     if (BT.available())
     {
+
         String userCommand = BT.readString();
 
         bool ssidComand = userCommand.startsWith("ssid");
