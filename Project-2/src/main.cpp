@@ -49,6 +49,7 @@
 // 4-digit display (TM1637)
 TM1637Display tm(PIN_CLK, PIN_DIO);
 
+// Loading segment to show while connecting to WiFi
 const uint8_t loadingSegment[] = {
     0b01000000, // -
     0b01000000, // -
@@ -67,6 +68,7 @@ BluetoothSerial BT;
 Preferences myPrefs;
 // Has the program done set up
 bool setUp = true;
+
 // Does the wifi need to be reconnected with new values
 bool wifiCredentialsChanged;
 
@@ -481,28 +483,12 @@ void setBrightness(String command)
         BT.println("Invalid display brightness value. Try again.");
 }
 
-void setup()
-{
-
-    Serial.begin(115200);
-
-    // set GPIO's
-    pinMode(PIN_BLUE_LED, OUTPUT);
-
-    // init Bluetooth with a device name
-    BT.begin("Pebblebs");
-
-    // 4-DIGIT LED setup. brightness=0 (dim), 7=max
-    tm.setBrightness(7);
-    // clear display
-    tm.clear();
-    tm.setSegments(loadingSegment); // show ---- while connecting
-
-    configTime(0, 0, ntpServer);
-}
-
 // ***************************************************************************
 // apply UTC offset and DST
+//
+// @param timeinfo The time structure to convert
+//
+// @return The local time string in HH:MM format
 String getLocalTimeString(struct tm timeinfo)
 {
     int offsetHours = utcOffset.toInt();
@@ -516,6 +502,8 @@ String getLocalTimeString(struct tm timeinfo)
     return String(buffer);
 }
 
+// ***************************************************************************
+// Fetch the current time from NTP server and apply UTC offset and DST
 void fetchTime()
 {
     struct tm timeinfo;
@@ -528,6 +516,8 @@ void fetchTime()
     currentTime = getLocalTimeString(timeinfo);
 }
 
+// ***************************************************************************
+// Update the 4-digit display every second
 void updateDisplay()
 {
     if (currentTime.length() != 5)
@@ -545,7 +535,9 @@ void updateDisplay()
     tm.showNumberDecEx(displayTime, colonState ? 0b01000000 : 0, true);
 }
 
+// ***************************************************************************
 // Alarm check
+// If alarm is on and current time matches alarm time -> Blink blue LED for 1 minute
 void checkAlarm()
 {
     static unsigned long alarmStart = 0;
@@ -577,6 +569,28 @@ void checkAlarm()
     }
 }
 
+
+// ***************************************************************************
+void setup()
+{
+    Serial.begin(115200);
+
+    // set GPIO's
+    pinMode(PIN_BLUE_LED, OUTPUT);
+
+    // init Bluetooth with a device name
+    BT.begin("Pebblebs");
+
+    // 4-DIGIT LED setup. brightness=0 (dim), 7=max
+    tm.setBrightness(7);
+    // clear display
+    tm.clear();
+    tm.setSegments(loadingSegment); // show ---- while connecting
+
+    configTime(0, 0, ntpServer);
+}
+
+
 // ***************************************************************************
 void loop()
 {
@@ -593,9 +607,11 @@ void loop()
     //     delay(2000);
     // }
 
+    // Update time every minute
     fetchTime();
     updateDisplay();
     checkAlarm();
+
     // Listen for commands from the Bluetooth terminal...
     // If a recognized command call set up function
     if (BT.available())
@@ -632,6 +648,7 @@ void loop()
             setBrightness(userCommand.substring(2));
     }
 
+    // If wifi credentials have changed reconnect to wifi.
     if (wifiCredentialsChanged)
     {
         currentTime = "----";
