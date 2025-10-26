@@ -59,7 +59,7 @@ const uint8_t loadingSegment[] = {
 // ***************************************************************************
 // Global Variables
 // UTC offsets supported in this program.
-String availableUtcOffsets[] = {"+01", "+02", "+03", "+03:30", "+04", "+04:30", "+05", "+05:30", "+05:45", "+06", "+06:30", "+06:30", "+07", "+08", "+08:45", "+09", "+09:30", "+10", "+10:30", "+11", "+12", "+12:45", "+13", "+13:45", "+14", "-01", "-02", "-02:30", "-03", "-03:30", "-04", "-04:30", "-05", "-06", "-07", "-08", "-09", "-09:30", "-10", "-11", "-12"};
+String availableUtcOffsets[] = {"+00", "+01", "+02", "+03", "+03:30", "+04", "+04:30", "+05", "+05:30", "+05:45", "+06", "+06:30", "+06:30", "+07", "+08", "+08:45", "+09", "+09:30", "+10", "+10:30", "+11", "+12", "+12:45", "+13", "+13:45", "+14", "-01", "-02", "-02:30", "-03", "-03:30", "-04", "-04:30", "-05", "-06", "-07", "-08", "-09", "-09:30", "-10", "-11", "-12"};
 
 // Bluetooth
 BluetoothSerial BT;
@@ -76,7 +76,7 @@ int displayBrightness;
 
 // ***************************************************************************
 // Wi-Fi and NTP
-const char *ntpServer = "0.ca.pool.ntp.org";
+const char *ntpServer = "1.ca.pool.ntp.org";
 unsigned long lastDisplayUpdate = 0;
 unsigned long lastTimeSync = 0;
 bool colonState = false;
@@ -297,7 +297,7 @@ void setLocalTimeOffset(String command)
     bool validUtc = false;
 
     // Check if the value the user sent is in the array of accepted values.
-    for (int i = 0; i < availableUtcOffsets->length(); i++)
+    for (int i = 0; i < sizeof(availableUtcOffsets); i++)
     {
         if (availableUtcOffsets[i] == command)
         {
@@ -340,7 +340,11 @@ void setDST(String command)
 
     if (validDst)
     {
-        dst = command;
+        if(command == "0")
+            dst = false;
+        else if(command == "1")
+            dst = true;
+
         setPrefValue(DST_KEY, dst);
 
         BT.println("Successfully set DST.");
@@ -371,7 +375,11 @@ void setAlarmOn(String command)
 
     if (validAo)
     {
-        alarmOn = command;
+        if(command == "0")
+            alarmOn = false;
+        else if(command == "1")
+            alarmOn = true;
+        
         setPrefValue(ALARM_ON_KEY, alarmOn);
 
         BT.println("Successfully set Alarm ON.");
@@ -399,6 +407,7 @@ void setAlarmTime(String command)
     userSent.trim();
     bool validHour = false;
     bool validMinute = false;
+    bool validInput = false;
 
     // Get HH, MM and semicolon
     String hourValue = userSent.substring(0, 2);
@@ -415,8 +424,12 @@ void setAlarmTime(String command)
     if (minute >= 0 && minute <= 59)
         validMinute = true;
 
+    // Confirm the total length is 5 chars
+    if(userSent.length() == 5)
+        validInput = true;  
+    
     // If hour and minute is valid and semicolon is in the correct spot -> Set new alarm time
-    if (validMinute && validHour && semiColon == ":")
+    if (validMinute && validHour && semiColon == ":" && validInput)
     {
         alarmTime = userSent;
         setPrefValue(ALARM_TIME_KEY, alarmTime);
@@ -472,6 +485,9 @@ void setup()
 {
 
     Serial.begin(115200);
+
+    // set GPIO's
+    pinMode(PIN_BLUE_LED, OUTPUT);
 
     // init Bluetooth with a device name
     BT.begin("Pebblebs");
@@ -546,7 +562,7 @@ void checkAlarm()
             alarmStart = millis();
         if (millis() - alarmStart < 60000)
         {
-            digitalWrite(PIN_BLUE_LED, (millis() / 500) % 2);
+            digitalWrite(PIN_BLUE_LED, millis() % 1000 < 500 ? HIGH : LOW);
         }
         else
         {
@@ -614,5 +630,12 @@ void loop()
         bool dbCommand = userCommand.startsWith("db");
         if (dbCommand)
             setBrightness(userCommand.substring(2));
+    }
+
+    if (wifiCredentialsChanged)
+    {
+        currentTime = "----";
+        connectWiFi();
+        wifiCredentialsChanged = false;
     }
 }
