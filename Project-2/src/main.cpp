@@ -232,7 +232,7 @@ void setLocalTimeOffset(String command){
     bool validUtc = false;
 
     // Check if the value the user sent is in the array of accepted values.
-    for(int i = 0; i < availableUtcOffsets->length(); i++ ){
+    for(int i = 0; i < sizeof(availableUtcOffsets); i++ ){
         if(availableUtcOffsets[i] == command){
             validUtc = true;
             break;
@@ -321,6 +321,7 @@ void setAlarmTime(String command){
     userSent.trim();
     bool validHour = false;
     bool validMinute = false;
+    bool validCommand = false;
 
     // Get HH, MM and semicolon
     String hourValue = userSent.substring(0, 2);
@@ -337,8 +338,12 @@ void setAlarmTime(String command){
         if(minute >= 0 && minute <= 59)
             validMinute = true;
 
+    //Confirm there are no trailing values
+    if(userSent.length() == 5)
+        validCommand = true;
+
     // If hour and minute is valid and semicolon is in the correct spot -> Set new alarm time
-    if(validMinute && validHour && semiColon == ":"){
+    if(validMinute && validHour && semiColon == ":" && validCommand){
         alarmTime = userSent;
         setPrefValue(ALARM_TIME_KEY, alarmTime);
 
