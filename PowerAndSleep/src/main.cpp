@@ -1,7 +1,16 @@
+// COMP-10184 - Mohawk College
+// Lab - Power and Sleep states
+//
+// @author Fiona Wilson
+// @id 000877910
+//
+//
+// Fiona wilson 000877910 created this work and have not shared it with anyone else.
+// Example code from this weeks code example was used. 
+// As well as some code from the WifiClientSecure examples from last weeks lab
+
 #include <Arduino.h>
 #include <WiFiClientSecure.h>
-
-// WiFi credentials are in this file.  Change to suit your context!
 #include "secrets.h"
 #include <esp_sleep.h>
 #include <math.h>
@@ -12,6 +21,8 @@
 WiFiClientSecure client;
 
 const char*  server = "api.thingspeak.com";
+
+// The api thingspeak root certificate
 const char* test_root_ca= \
      "-----BEGIN CERTIFICATE-----\n" \
      "MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh\n" \
@@ -39,6 +50,7 @@ const char* test_root_ca= \
 
 // ***************************************************************************
 // print reason why CPU came out of sleep state
+// From the example code on MyCanvas.
 void print_wakeup_reason(){
   esp_sleep_wakeup_cause_t wakeup_reason;
   wakeup_reason = esp_sleep_get_wakeup_cause();
@@ -67,23 +79,26 @@ void print_wakeup_reason(){
 // print variable resistor value..
 void doPot() {
   int iPot;
+  // Get the analog value and convert it to temperature
   iPot = analogRead(PIN_POT);
   float voltage = iPot*1.0/4095.0 * 3.3;
   float temp = ceil(34.27 * log(voltage + 1));
 
+  //Set the root certificate for the thingspeak back end
   client.setCACert(test_root_ca);
 
+  // Try to connect to the server
   Serial.println("\nStarting connection to server...");
   if (!client.connect(server, 443))
     Serial.println("Connection failed!");
-
-    
-
   else {
     Serial.println("Connected to server!");
-    String apiCallBase = "GET api.thingspeak.com/update?api_key=683P6SH1DQLPIXPT&field1=";
+    //Form the get request with the temperature info
+    String apiCallBase = "GET https://api.thingspeak.com/update?api_key=683P6SH1DQLPIXPT&field1=";
     apiCallBase += temp;
     apiCallBase += " HTTP/1.0";
+
+    //Send the request
     client.println(apiCallBase);
     client.println("Connection: close");
     client.println();
@@ -92,10 +107,10 @@ void doPot() {
     while (client.connected()) {
       String line = client.readStringUntil('\n');
       if (line == "\r") {
-        // Serial.println("headers received");
         break;
       }
     }
+
     // if there are incoming bytes available
     // from the server, read them and print them:
     while (client.available()) {
@@ -112,8 +127,11 @@ void doPot() {
 void setup() {
   // init serial monitor
   Serial.begin(115200);
+  //Enable a sleep timer of 30 seconds
   esp_sleep_enable_timer_wakeup(30 * US_TO_SECS);
   print_wakeup_reason();
+
+  // Connect to wifi if not already connected
   if(WiFi.status() != WL_CONNECTED){
      Serial.printf("\nConnecting to %s ", ssid);
       WiFi.begin(ssid, password);
@@ -127,6 +145,7 @@ void setup() {
 
   Serial.println("\n\nFiona Wilson 000877910");
   Serial.println("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
+  //Send the thing speak request
   doPot();
 }
 
