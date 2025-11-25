@@ -1,0 +1,32 @@
+body {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+}
+
+.gameBoard {
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  grid-template-rows: repeat(15, 1fr);
+  width: 600px;    /* size of whole board */
+  height: 600px;   /* same as width so it’s square */
+  border: 3px solid black;
+  box-sizing: border-box;
+}
+
+/* Each cell in the grid */
+.cell {
+  border: 1px solid #333;
+  box-sizing: border-box;
+  background-color: #222;
+}
+
+/* Example hover effect so you can see it working */
+.cell:hover {
+  background-color: #444;
+  cursor: pointer;
+}
