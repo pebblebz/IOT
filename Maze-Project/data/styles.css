@@ -1,0 +1,59 @@
+body {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+}
+
+.gameBoard {
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  grid-template-rows: repeat(15, 1fr);
+  width: 600px;    /* size of whole board */
+  height: 600px;   /* same as width so it’s square */
+  border: 3px solid black;
+  box-sizing: border-box;
+}
+
+/* Each cell in the grid */
+.cell {
+  border: 1px solid #333;
+  box-sizing: border-box;
+  background-color: #222;
+}
+
+.wall {
+  background-color: #333;
+  border: 1px solid #a1a1a1;
+  color: white;
+  font-weight: bold;
+  text-align: center;
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.start, .end {
+  background-color: blue;
+  color: white;
+  font-weight: bold;
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+#position {
+  background-color: green;
+  color: white;
+  font-weight: bold;
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  font-size: 1.5rem;
+}
