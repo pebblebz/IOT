@@ -37,6 +37,9 @@ long lastTime = 0;
 String getRemoteDirection(){
   sensors_event_t accel;
   adxl.getEvent(&accel);
+  // display results
+  Serial.printf("X = %.2f, Y = %.2f, Z = %.2f m/s^2\n", accel.acceleration.x,
+  accel.acceleration.y, accel.acceleration.z);
   
   if(accel.acceleration.x > 5)
     return "LEFT";
