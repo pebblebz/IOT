@@ -53,6 +53,11 @@ function createGrid() {
 function gameWon() {
   alert("Maze Completed!");
 
+  const position = document.getElementById("position");
+  // Clear old position
+  position.removeAttribute("id");
+
+  // Create new grid
   createGrid();
 }
 
@@ -61,6 +66,7 @@ function move(nextRow, nextCol) {
   
   if (position.classList.contains("end")) {
     gameWon();
+    return;
   }
 
   const nextCell = document.querySelector(
