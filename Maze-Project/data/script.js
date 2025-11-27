@@ -50,8 +50,18 @@ function createGrid() {
   }
 }
 
+function gameWon() {
+  alert("Maze Completed!");
+
+  createGrid();
+}
+
 function move(nextRow, nextCol) {
   const position = document.getElementById("position");
+  
+  if (position.classList.contains("end")) {
+    gameWon();
+  }
 
   const nextCell = document.querySelector(
     `.cell[data-row='${nextRow}'][data-col='${nextCol}']`
@@ -123,12 +133,35 @@ function moveDown() {
 
 window.addEventListener("DOMContentLoaded", createGrid);
 
-const upButton = document.getElementById("upBtn");
-const downButton = document.getElementById("downBtn");
-const leftButton = document.getElementById("leftBtn");
-const rightButton = document.getElementById("rightBtn");
+async function updateMove() {
+  try {
+    const response = await fetch('/get-remote');
+    const direction = await response.text();
 
-upButton.addEventListener("click", moveUp);
-downButton.addEventListener("click", moveDown);
-leftButton.addEventListener("click", moveLeft);
-rightButton.addEventListener("click", moveRight);
+    switch (direction) {
+      case "UP":
+        moveUp();
+        break;
+      case "DOWN":
+        moveDown();
+        break;
+      case "LEFT":
+        moveLeft();
+        break;
+      case "RIGHT":
+        moveRight();
+        break;
+      case "NONE":
+        break;
+      default:
+        break;
+    }
+  } catch (error) {
+    console.error('Error fetching data:', error);
+  }
+}
+
+// Refresh every second
+setInterval(updateMove, 1000);
+// Run once on load
+updateMove();
