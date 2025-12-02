@@ -1,11 +1,29 @@
+// COMP-10184 - Mohawk College
+// Maze Project
+//
+// @author Fiona Wilson
+// @id 000877910
+// 
+// @author Phaedra Buzek
+// @id 000907515
+//
+// Statement of Authorship:
+// We, Fiona Wilson 000877910 and Phaedra Buzek 000907515 certify this material is our original work. 
+// We have not shared this file. No other person's work has been used without due acknowledgement
+
+// Grid dimensions
 const ROWS = 15;
 const COLS = 15;
 
-// Choose positions for S and E
-// These must NOT be border cells.
-const startPos = { row: 1, col: 1 };         // S
-const endPos = { row: ROWS - 2, col: COLS - 2 }; // E
+// Choose positions for Start and End
+// NOT border cells.
+const startPos = { row: 1, col: 1 };                // S
+const endPos = { row: ROWS - 2, col: COLS - 2 };    // E
 
+/*
+* Create game grid
+* Add in position piece
+*/
 function createGrid() {
   const board = document.getElementById("gameBoard");
   board.innerHTML = "";
@@ -50,8 +68,33 @@ function createGrid() {
   }
 }
 
+/*
+* Show alert when game is completed
+*/
+function gameWon() {
+  alert("Maze Completed!");
+
+  const position = document.getElementById("position");
+  // Clear old position
+  position.removeAttribute("id");
+
+  // Create new grid
+  createGrid();
+}
+
+/*
+* Move to new position 
+* nextRow = row positon to move to
+* nextCol = col position to move to
+*/
 function move(nextRow, nextCol) {
   const position = document.getElementById("position");
+  
+  // check if compeleted maze
+  if (position.classList.contains("end")) {
+    gameWon();
+    return;
+  }
 
   const nextCell = document.querySelector(
     `.cell[data-row='${nextRow}'][data-col='${nextCol}']`
@@ -71,6 +114,9 @@ function move(nextRow, nextCol) {
   }
 }
 
+/*
+* Move position up
+*/
 function moveUp() {
   const position = document.getElementById("position");
 
@@ -84,6 +130,9 @@ function moveUp() {
 }
 
 
+/*
+* Move position left
+*/
 function moveLeft() {
   const position = document.getElementById("position");
 
@@ -96,6 +145,10 @@ function moveLeft() {
   move(nextRow, nextCol);
 }
 
+
+/*
+* Move position right
+*/
 function moveRight() {
   const position = document.getElementById("position");
 
@@ -108,6 +161,10 @@ function moveRight() {
   move(nextRow, nextCol);
 }
 
+
+/*
+* Move position down
+*/
 function moveDown() {
   const position = document.getElementById("position");
 
@@ -121,14 +178,46 @@ function moveDown() {
 }
 
 
+/*
+* Get the potision from ESP32
+*/
+async function updateMove() {
+  try {
+    const response = await fetch('/get-remote');
+    const direction = await response.text();
+
+    switch (direction) {
+      case "RESET":
+        // Rebuild the maze and reset player to start
+        createGrid();
+        break;
+      case "UP":
+        moveUp();
+        break;
+      case "DOWN":
+        moveDown();
+        break;
+      case "LEFT":
+        moveLeft();
+        break;
+      case "RIGHT":
+        moveRight();
+        break;
+      case "NONE":
+        break;
+      default:
+        break;
+    }
+  } catch (error) {
+    console.error('Error fetching data:', error);
+  }
+}
+
+// Create grid on DOM loaded
 window.addEventListener("DOMContentLoaded", createGrid);
 
-const upButton = document.getElementById("upBtn");
-const downButton = document.getElementById("downBtn");
-const leftButton = document.getElementById("leftBtn");
-const rightButton = document.getElementById("rightBtn");
+// Refresh every second
+setInterval(updateMove, 500);
 
-upButton.addEventListener("click", moveUp);
-downButton.addEventListener("click", moveDown);
-leftButton.addEventListener("click", moveLeft);
-rightButton.addEventListener("click", moveRight);
+// Run once on load
+updateMove();

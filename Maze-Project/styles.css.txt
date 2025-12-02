@@ -1,3 +1,16 @@
+/* COMP-10184 - Mohawk College
+Maze Project
+
+@author Fiona Wilson
+@id 000877910
+
+@author Phaedra Buzek
+@id 000907515
+
+Statement of Authorship:
+We, Fiona Wilson 000877910 and Phaedra Buzek 000907515 certify this material is our original work. 
+We have not shared this file. No other person's work has been used without due acknowledgement  */
+
 body {
   margin: 0;
   padding: 0;

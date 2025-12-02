@@ -1,8 +1,8 @@
 #include <pgmspace.h>
 
 // WiFi credentials
-const char *ssid = "Mohawk-IoT";
-const char *password = "IoT@MohawK1";
+const char *ssid = "PebbleAndBean";
+const char *password = "qtz5ujmx";
 
 #define SECRET
 #define THINGNAME "ESP32"
