@@ -26,7 +26,7 @@
 // e.g. Pin 35 (Btn 1) = 2^35
 #define PIN_BTN_MASK (0x800000000)
 
-RTC_DATA_ATTR long lastUpdateTime = 0;
+RTC_DATA_ATTR String lastUpdateTime = "";
 
 // analog pin to sample
 #define PIN_POT 36
@@ -37,6 +37,7 @@ RTC_DATA_ATTR long lastUpdateTime = 0;
 #define AWS_IOT_SUBSCRIBE_TOPIC "esp32/sub"
 
 // network and MQTT clients
+const char *ntpServer = "1.ca.pool.ntp.org";
 WiFiClientSecure net = WiFiClientSecure();
 MQTTClient client = MQTTClient(256);
 
@@ -69,6 +70,35 @@ void print_wakeup_reason()
   }
 }
 
+// ***************************************************************************
+// apply UTC offset and DST
+//
+// @param timeinfo The time structure to convert
+//
+// @return The local time string in HH:MM format
+String getLocalTimeString(struct tm timeinfo)
+{
+    time_t rawTime = mktime(&timeinfo);
+    struct tm *local = localtime(&rawTime);
+
+    char buffer[10];
+    strftime(buffer, sizeof(buffer), "%H:%M:%S", local);
+    return String(buffer);
+}
+
+// ***************************************************************************
+// Fetch the current time from NTP server and apply UTC offset and DST
+String fetchTime()
+{
+    struct tm timeinfo;
+    if (!getLocalTime(&timeinfo))
+    {
+        Serial.println("Failed to obtain time");
+        return;
+    }
+    return getLocalTimeString(timeinfo);
+}
+
 // ***********************************************************************
 void publishMessage(String message)
 {
@@ -83,9 +113,10 @@ void publishMessage(String message)
   serializeJson(doc, jsonBuffer);
 
   // publish to client..
-  if (client.publish(AWS_IOT_PUBLISH_TOPIC, jsonBuffer))
+  if (client.publish(AWS_IOT_PUBLISH_TOPIC, jsonBuffer)){
     Serial.printf("Published %s successfully!\n", jsonBuffer);
-  else
+    lastUpdateTime = fetchTime();
+  }else
     Serial.println("Publish failed!");
 }
 
@@ -139,13 +170,17 @@ void setup()
   Serial.println("Fiona Wilson - 000877910");
   Serial.println("Phaedra Buzek - 000907515");
 
-  esp_sleep_enable_ext0_wakeup(PIN_BTN1, 1);
-
   // Connect AWS IoT
+  configTime(0, 0, ntpServer);
+  esp_sleep_enable_ext0_wakeup(PIN_BTN1, 1);
+   // Connect AWS IoT device
   connectAWS();
 
   // Send message
   publishMessage("You have mail");
+
+  
+  print_wakeup_reason();
 
   // enter deep sleep state. When CPU wakes up, control starts over at setup()
   Serial.println("Entering deep sleep in 2 seconds...");
