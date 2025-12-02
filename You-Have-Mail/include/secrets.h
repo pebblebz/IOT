@@ -7,7 +7,7 @@ const char *password = "IoT@MohawK1";
 #define SECRET
 #define THINGNAME "ESP32"
 
-const char AWS_IOT_ENDPOINT[] = "d0249491n5vhenx177en-ats.iot.us-east-1.amazonaws.com";
+const char AWS_IOT_ENDPOINT[] = "a3fui9w8tt10aq-ats.iot.us-east-1.amazonaws.com";
 
 // Amazon Root CA 1
 static const char AWS_CERT_CA[] PROGMEM = R"EOF(
@@ -55,7 +55,6 @@ T3bwGU1gnConh64MIr3D3WYrDVqk0owJ6wo0dwDzbBRcTETgnLwvQN5bjK1jsmil
 R7LMjHq0xkccY5THs0kIZb2Yk3jcPvOre8dKTmQFP/s4gp46yR7Zap9w6oBzsKZj
 bIhhuX6Flh85NeTPHvaRQeCrwnuDJoThrIypbgyYlKjxUy6SpvjNYd3QO+Z2
 -----END CERTIFICATE-----
-
 )KEY";
 
 // Device Private Key
