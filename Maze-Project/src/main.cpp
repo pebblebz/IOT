@@ -39,8 +39,10 @@ AsyncWebServer    webServer(80);
 
 // *********************************************************************
 // constants
-// 
+// Timing value
 long lastTime = 0;
+// Allow maze to reset
+bool firstBoot = true;
 
 // ***************************************************************************
 // Get and return what direction the "remote" is pointing based on the accelerometer values.
@@ -52,6 +54,12 @@ String getRemoteDirection(){
   // display results
   Serial.printf("X = %.2f, Y = %.2f, Z = %.2f m/s^2\n", accel.acceleration.x,
   accel.acceleration.y, accel.acceleration.z);
+
+  // If this is the first call after boot, reset client
+  if (firstBoot) {
+    firstBoot = false;
+    return "RESET";
+  }
   
   if(accel.acceleration.x > 5)
     return "LEFT";

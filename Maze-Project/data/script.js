@@ -1,11 +1,15 @@
 const ROWS = 15;
 const COLS = 15;
 
-// Choose positions for S and E
-// These must NOT be border cells.
-const startPos = { row: 1, col: 1 };         // S
-const endPos = { row: ROWS - 2, col: COLS - 2 }; // E
+// Choose positions for Start and End
+// NOT border cells.
+const startPos = { row: 1, col: 1 };                // S
+const endPos = { row: ROWS - 2, col: COLS - 2 };    // E
 
+/*
+* Create game grid
+* Add in position piece
+*/
 function createGrid() {
   const board = document.getElementById("gameBoard");
   board.innerHTML = "";
@@ -50,6 +54,9 @@ function createGrid() {
   }
 }
 
+/*
+* Show alert when game is completed
+*/
 function gameWon() {
   alert("Maze Completed!");
 
@@ -61,9 +68,15 @@ function gameWon() {
   createGrid();
 }
 
+/*
+* Move to new position 
+* nextRow = row positon to move to
+* nextCol = col position to move to
+*/
 function move(nextRow, nextCol) {
   const position = document.getElementById("position");
   
+  // check if compeleted maze
   if (position.classList.contains("end")) {
     gameWon();
     return;
@@ -87,6 +100,9 @@ function move(nextRow, nextCol) {
   }
 }
 
+/*
+* Move position up
+*/
 function moveUp() {
   const position = document.getElementById("position");
 
@@ -100,6 +116,9 @@ function moveUp() {
 }
 
 
+/*
+* Move position left
+*/
 function moveLeft() {
   const position = document.getElementById("position");
 
@@ -112,6 +131,10 @@ function moveLeft() {
   move(nextRow, nextCol);
 }
 
+
+/*
+* Move position right
+*/
 function moveRight() {
   const position = document.getElementById("position");
 
@@ -124,6 +147,10 @@ function moveRight() {
   move(nextRow, nextCol);
 }
 
+
+/*
+* Move position down
+*/
 function moveDown() {
   const position = document.getElementById("position");
 
@@ -137,14 +164,19 @@ function moveDown() {
 }
 
 
-window.addEventListener("DOMContentLoaded", createGrid);
-
+/*
+* Get the potision from ESP32
+*/
 async function updateMove() {
   try {
     const response = await fetch('/get-remote');
     const direction = await response.text();
 
     switch (direction) {
+      case "RESET":
+        // Rebuild the maze and reset player to start
+        createGrid();
+        break;
       case "UP":
         moveUp();
         break;
@@ -167,7 +199,11 @@ async function updateMove() {
   }
 }
 
+// Create grid on DOM loaded
+window.addEventListener("DOMContentLoaded", createGrid);
+
 // Refresh every second
-setInterval(updateMove, 1000);
+setInterval(updateMove, 500);
+
 // Run once on load
 updateMove();
