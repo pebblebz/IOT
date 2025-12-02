@@ -18,6 +18,8 @@
 #include <WiFiClientSecure.h>
 #include <MQTTClient.h>
 #include <ArduinoJson.h>
+#include <WiFiUdp.h>
+#include <NTPClient.h>
 
 // ***************************************************************************
 // GPIO definitions
@@ -26,7 +28,7 @@
 // e.g. Pin 35 (Btn 1) = 2^35
 #define PIN_BTN_MASK (0x800000000)
 
-RTC_DATA_ATTR String lastUpdateTime = "";
+RTC_DATA_ATTR unsigned long lastUpdateTime = 0;
 
 // analog pin to sample
 #define PIN_POT 36
@@ -38,6 +40,8 @@ RTC_DATA_ATTR String lastUpdateTime = "";
 
 // network and MQTT clients
 const char *ntpServer = "1.ca.pool.ntp.org";
+WiFiUDP ntpUDP;
+NTPClient timeClient(ntpUDP);
 WiFiClientSecure net = WiFiClientSecure();
 MQTTClient client = MQTTClient(256);
 
@@ -71,51 +75,50 @@ void print_wakeup_reason()
 }
 
 // ***************************************************************************
-// apply UTC offset and DST
-//
-// @param timeinfo The time structure to convert
-//
-// @return The local time string in HH:MM format
-String getLocalTimeString(struct tm timeinfo)
+// Fetch the current time from NTP server and apply UTC offset and DST
+unsigned long fetchTime()
 {
-    time_t rawTime = mktime(&timeinfo);
-    struct tm *local = localtime(&rawTime);
-
-    char buffer[10];
-    strftime(buffer, sizeof(buffer), "%H:%M:%S", local);
-    return String(buffer);
+  timeClient.update();
+  // Serial.println(timeClient.getEpochTime());
+  return timeClient.getEpochTime();
 }
 
 // ***************************************************************************
-// Fetch the current time from NTP server and apply UTC offset and DST
-String fetchTime()
+//
+boolean compareTimes()
 {
-    struct tm timeinfo;
-    if (!getLocalTime(&timeinfo))
-    {
-      Serial.println("Failed to obtain time");
-      return "";
-    }
-    return getLocalTimeString(timeinfo);
+  unsigned long currentTime = fetchTime();
+  // Serial.println("Last time: " + String(lastUpdateTime));
+  // Serial.println("Current time: " + String(currentTime));
+  if (lastUpdateTime == 0)
+    return true;
+  else
+  {
+    if (currentTime - lastUpdateTime > 60)
+      return true;
+    else
+      return false;
+  }
 }
-
 // ***********************************************************************
 void publishMessage(String message)
 {
   StaticJsonDocument<200> doc;
 
   // build up a json doc to publish...
-  doc["time"] = millis();
+  doc["epoch_time"] = fetchTime();
   doc["message"] = message;
 
   // convert json doc to string..
   char jsonBuffer[512];
   serializeJson(doc, jsonBuffer);
-
+  
+  
   // publish to client..
   if (client.publish(AWS_IOT_PUBLISH_TOPIC, jsonBuffer)){
     Serial.printf("Published %s successfully!\n", jsonBuffer);
     lastUpdateTime = fetchTime();
+
   }else
     Serial.println("Publish failed!");
 }
@@ -133,33 +136,44 @@ void connectAWS()
     delay(500);
     Serial.print(".");
   }
+  
+  timeClient.begin();
 
-  // Configure WiFiClientSecure to use the AWS IoT device credentials
-  net.setCACert(AWS_CERT_CA);
-  net.setCertificate(AWS_CERT_CRT);
-  net.setPrivateKey(AWS_CERT_PRIVATE);
+  boolean shouldSend = compareTimes();
 
-  // Connect to the MQTT broker on the AWS endpoint we defined earlier
-  client.begin(AWS_IOT_ENDPOINT, 8883, net);
-
-  Serial.println("\nConnecting to AWS IOT...");
-
-  while (!client.connect(THINGNAME))
+  if (shouldSend)
   {
-    Serial.print(".");
-    delay(100);
-  }
+    // Configure WiFiClientSecure to use the AWS IoT device credentials
+    net.setCACert(AWS_CERT_CA);
+    net.setCertificate(AWS_CERT_CRT);
+    net.setPrivateKey(AWS_CERT_PRIVATE);
 
-  if (!client.connected())
+    // Connect to the MQTT broker on the AWS endpoint we defined earlier
+    client.begin(AWS_IOT_ENDPOINT, 8883, net);
+
+    Serial.println("\nConnecting to AWS IOT...");
+
+    while (!client.connect(THINGNAME))
+    {
+      Serial.print(".");
+      delay(100);
+    }
+
+    if (!client.connected())
+    {
+      Serial.println("AWS IoT Timeout!");
+      return;
+    }
+
+    // Subscribe to a topic
+    client.subscribe(AWS_IOT_SUBSCRIBE_TOPIC);
+
+    Serial.println("AWS IoT Connected!");
+  }
+  else
   {
-    Serial.println("AWS IoT Timeout!");
-    return;
+    Serial.println("Spam. Wait at most 1 minute.");
   }
-
-  // Subscribe to a topic
-  client.subscribe(AWS_IOT_SUBSCRIBE_TOPIC);
-
-  Serial.println("AWS IoT Connected!");
 }
 
 // ***********************************************************************
@@ -174,18 +188,16 @@ void setup()
   pinMode(PIN_BTN1, INPUT);
 
   // Connect AWS IoT
-  configTime(0, 0, ntpServer);
   esp_sleep_enable_ext0_wakeup(PIN_BTN1, 1);
-
-  if (digitalRead(PIN_BTN1)) {
+  if (digitalRead(PIN_BTN1))
+  {
     // Connect AWS IoT device
     connectAWS();
-  
-    // Send message
-    publishMessage("You have mail");
+    publishMessage("You have mail.");
   }
+  
 
-  print_wakeup_reason();
+  // print_wakeup_reason();
 
   // enter deep sleep state. When CPU wakes up, control starts over at setup()
   Serial.println("Entering deep sleep in 2 seconds...");
@@ -202,5 +214,5 @@ void setup()
 // ***********************************************************************
 void loop()
 {
-
+   timeClient.update();
 }
