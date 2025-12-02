@@ -93,8 +93,8 @@ String fetchTime()
     struct tm timeinfo;
     if (!getLocalTime(&timeinfo))
     {
-        Serial.println("Failed to obtain time");
-        return;
+      Serial.println("Failed to obtain time");
+      return "";
     }
     return getLocalTimeString(timeinfo);
 }
@@ -170,16 +170,21 @@ void setup()
   Serial.println("Fiona Wilson - 000877910");
   Serial.println("Phaedra Buzek - 000907515");
 
+  // Set button input
+  pinMode(PIN_BTN1, INPUT);
+
   // Connect AWS IoT
   configTime(0, 0, ntpServer);
   esp_sleep_enable_ext0_wakeup(PIN_BTN1, 1);
-   // Connect AWS IoT device
-  connectAWS();
 
-  // Send message
-  publishMessage("You have mail");
-
+  if (digitalRead(PIN_BTN1)) {
+    // Connect AWS IoT device
+    connectAWS();
   
+    // Send message
+    publishMessage("You have mail");
+  }
+
   print_wakeup_reason();
 
   // enter deep sleep state. When CPU wakes up, control starts over at setup()
